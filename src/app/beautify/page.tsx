@@ -182,22 +182,27 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
 
             <div className="min-h-0 flex-1 space-y-8 overflow-y-auto p-6">
               <div>
-                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Background
-                </h3>
+                <div className="mb-3 flex items-baseline justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Background
+                  </h3>
+                  <span className="text-xs font-medium text-slate-600">{gradient.name}</span>
+                </div>
 
                 <div className="grid grid-cols-4 gap-2">
-                  {GRADIENTS.map((grad, index) => (
+                  {GRADIENTS.map((grad) => (
                     <button
-                      key={index}
+                      key={grad.name}
+                      type="button"
                       onClick={() => setGradient(grad)}
                       style={{ backgroundImage: gradientCss(grad) }}
+                      aria-label={grad.name}
                       aria-pressed={gradient === grad}
-                      className={`h-10 rounded-md transition-all ${gradient === grad
+                      className={`h-10 rounded-md border border-black/10 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 ${gradient === grad
                           ? "ring-2 ring-blue-500 ring-offset-2"
-                          : "border border-black/5 hover:scale-105"
+                          : "hover:scale-105"
                         }`}
-                      title={`Gradient ${index + 1}`}
+                      title={grad.name}
                     />
                   ))}
                 </div>

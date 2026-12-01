@@ -1,14 +1,18 @@
 import { createImageCanvas, encodePng } from "@/lib/image"
 
 export const GRADIENTS = [
-  { angle: 135, colors: ["#a855f7", "#ec4899"] },
-  { angle: 45, colors: ["#22d3ee", "#3b82f6"] },
-  { angle: 90, colors: ["#2dd4bf", "#34d399"] },
-  { angle: 225, colors: ["#fb923c", "#f43f5e"] },
-  { angle: 315, colors: ["#1e293b", "#0f172a"] },
-  { angle: 135, colors: ["#6366f1", "#a855f7", "#ec4899"] },
-  { angle: 90, colors: ["#86efac", "#c084fc"] },
-  { angle: 90, colors: ["#fb7185", "#fdba74"] },
+  { name: "Tidal", angle: 135, colors: ["#164e63", "#329e95", "#cdeacb"] },
+  { name: "Apricot Dusk", angle: 155, colors: ["#663448", "#d27776", "#ffd0a0"] },
+  { name: "Matcha", angle: 45, colors: ["#344b30", "#8da768", "#f4e5ad"] },
+  { name: "Graphite", angle: 125, colors: ["#10131a", "#485362"] },
+  { name: "Ultramarine", angle: 145, colors: ["#191950", "#3a4bd0", "#86b6ff"] },
+  { name: "Salt Flats", angle: 25, colors: ["#d79e7a", "#eddfce", "#a9cbd9"] },
+  { name: "Golden Hour", angle: 125, colors: ["#b84c27", "#efaa40", "#ffe7a6"] },
+  { name: "Mulberry", angle: 150, colors: ["#2b163e", "#783d6b", "#d68da7"] },
+  { name: "Porcelain", angle: 130, colors: ["#c8d6e3", "#f4f5f4", "#e5d6c8"] },
+  { name: "Wildflower", angle: 120, colors: ["#7163b7", "#c390bf", "#f4dd95"] },
+  { name: "Aurora", angle: 35, colors: ["#14163a", "#4642a6", "#44b5a4", "#b9f2aa"] },
+  { name: "Lemon Sorbet", angle: 105, colors: ["#f8bd77", "#fff1ac", "#e2f2c5"] },
 ]
 
 export const PADDING_OPTIONS = [
