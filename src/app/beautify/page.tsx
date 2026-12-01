@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useRef, useState } from "react"
+import { Suspense, useId, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { ArrowLeft, Download, Image as ImageIcon, Wand2 } from "lucide-react"
 import Image from "next/image"
@@ -38,6 +38,49 @@ function BeautifierContent() {
           Back to Viewer
         </Link>
       </Button>
+    </div>
+  )
+}
+
+function SettingOptions<Option extends { label: string, shortLabel: string }>({
+  label, options, selected, onSelect,
+}: {
+  label: string
+  options: readonly Option[]
+  selected: Option
+  onSelect: (option: Option) => void
+}) {
+  const labelId = useId()
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h3 id={labelId} className="text-xs font-bold uppercase tracking-wider text-slate-600">
+        {label}
+      </h3>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="grid w-40 max-w-[65%] shrink-0 grid-cols-4 gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+      >
+        {options.map((option) => (
+          <label key={option.label} title={option.label} className="min-w-0 cursor-pointer">
+            <input
+              type="radio"
+              name={labelId}
+              aria-label={option.label}
+              checked={selected === option}
+              onChange={() => onSelect(option)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className="flex h-8 items-center justify-center rounded-md text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 peer-checked:bg-blue-100 peer-checked:text-blue-800 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-blue-500"
+            >
+              {option.shortLabel}
+            </span>
+          </label>
+        ))}
+      </div>
     </div>
   )
 }
@@ -180,7 +223,7 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
               </h3>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-8 overflow-y-auto p-6">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
               <div>
                 <div className="mb-3 flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -208,73 +251,10 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
                 </div>
               </div>
 
-              <div>
-                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Padding
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                  {PADDING_OPTIONS.map((option) => (
-                    <Button
-                      key={option.label}
-                      variant="outline"
-                      onClick={() => setPadding(option)}
-                      aria-pressed={padding === option}
-                      className={`justify-start font-normal transition-colors ${padding.value === option.value
-                        ? "border-blue-200 bg-blue-50/50 text-blue-700"
-                        : "text-slate-600"
-                        }`}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Rounded Corners
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                  {RADIUS_OPTIONS.map((option) => (
-                    <Button
-                      key={option.label}
-                      variant="outline"
-                      onClick={() => setRadius(option)}
-                      aria-pressed={radius === option}
-                      className={`justify-start font-normal transition-colors ${radius.value === option.value
-                        ? "border-blue-200 bg-blue-50/50 text-blue-700"
-                        : "text-slate-600"
-                        }`}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Drop Shadow
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                  {SHADOW_OPTIONS.map((option) => (
-                    <Button
-                      key={option.label}
-                      variant="outline"
-                      onClick={() => setShadow(option)}
-                      aria-pressed={shadow === option}
-                      className={`justify-start font-normal transition-colors ${shadow === option
-                        ? "border-blue-200 bg-blue-50/50 text-blue-700"
-                        : "text-slate-600"
-                        }`}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
-                </div>
+              <div className="space-y-3">
+                <SettingOptions label="Padding" options={PADDING_OPTIONS} selected={padding} onSelect={setPadding} />
+                <SettingOptions label="Corners" options={RADIUS_OPTIONS} selected={radius} onSelect={setRadius} />
+                <SettingOptions label="Shadow" options={SHADOW_OPTIONS} selected={shadow} onSelect={setShadow} />
               </div>
             </div>
 

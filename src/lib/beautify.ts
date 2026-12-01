@@ -16,24 +16,24 @@ export const GRADIENTS = [
 ]
 
 export const PADDING_OPTIONS = [
-  { label: "Small", value: 24 },
-  { label: "Medium", value: 40 },
-  { label: "Large", value: 56 },
-  { label: "Extra Large", value: 80 },
+  { label: "Small", shortLabel: "S", value: 24 },
+  { label: "Medium", shortLabel: "M", value: 40 },
+  { label: "Large", shortLabel: "L", value: 56 },
+  { label: "Extra Large", shortLabel: "XL", value: 80 },
 ]
 
 export const RADIUS_OPTIONS = [
-  { label: "None", value: 0 },
-  { label: "Small", value: 12 },
-  { label: "Medium", value: 16 },
-  { label: "Large", value: 24 },
+  { label: "None", shortLabel: "Off", value: 0 },
+  { label: "Small", shortLabel: "S", value: 12 },
+  { label: "Medium", shortLabel: "M", value: 16 },
+  { label: "Large", shortLabel: "L", value: 24 },
 ]
 
 export const SHADOW_OPTIONS = [
-  { label: "None", offset: 0, blur: 0, color: "transparent" },
-  { label: "Subtle", offset: 10, blur: 40, color: "rgba(0, 0, 0, 0.15)" },
-  { label: "Medium", offset: 20, blur: 60, color: "rgba(0, 0, 0, 0.3)" },
-  { label: "Intense", offset: 30, blur: 90, color: "rgba(0, 0, 0, 0.5)" },
+  { label: "None", shortLabel: "Off", offset: 0, blur: 0, color: "transparent" },
+  { label: "Subtle", shortLabel: "S", offset: 10, blur: 40, color: "rgba(0, 0, 0, 0.15)" },
+  { label: "Medium", shortLabel: "M", offset: 20, blur: 60, color: "rgba(0, 0, 0, 0.3)" },
+  { label: "Intense", shortLabel: "L", offset: 30, blur: 90, color: "rgba(0, 0, 0, 0.5)" },
 ]
 
 type Gradient = (typeof GRADIENTS)[number]
