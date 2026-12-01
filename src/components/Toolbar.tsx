@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button"
-import { HistoryItem } from "@/hooks/useScreenshotLogic"
+import type { HistoryItem, Notify } from "@/hooks/useScreenshotLogic"
+import { downloadImage, imageToPng, originalImageName } from "@/lib/image"
 import Link from "next/link"
-import { Copy, Download, Trash2, Maximize2, History, Pipette, Info, Wand2 } from "lucide-react"
+import { Copy, Download, Trash2, Maximize2, History, Pipette, Wand2 } from "lucide-react"
 
 interface ToolbarProps {
   image: HistoryItem
@@ -9,18 +10,27 @@ interface ToolbarProps {
   onToggleHistory: () => void
   onToggleFullscreen: () => void
   onClear: () => void
-  onNotify: (type: "success" | "error") => void
+  onNotify: Notify
 }
 
 export const Toolbar = ({ image, historyCount, onToggleHistory, onToggleFullscreen, onClear, onNotify }: ToolbarProps) => {
 
   const copyToClipboard = async () => {
+    const clipboard = navigator.clipboard
+    if (!clipboard?.write || typeof ClipboardItem === "undefined") {
+      onNotify("error", "Image copying is unavailable here. Use Download instead.")
+      return
+    }
+
     try {
-      const response = await fetch(image.dataUrl)
-      const blob = await response.blob()
-      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
-      onNotify("success")
-    } catch (e) { onNotify("error") }
+      const png = imageToPng(image.dataUrl)
+      // Start the clipboard write during the click, while the PNG is being prepared.
+      const write = async () => clipboard.write([new ClipboardItem({ "image/png": png })])
+      await Promise.all([png, write()])
+      onNotify("success", "Image copied to clipboard.")
+    } catch {
+      onNotify("error", "Couldn’t copy the image to the clipboard. Use Download instead.")
+    }
   }
 
   const handleColorPick = async () => {
@@ -32,17 +42,19 @@ export const Toolbar = ({ image, historyCount, onToggleHistory, onToggleFullscre
       // @ts-ignore
       const eyeDropper = new window.EyeDropper()
       const result = await eyeDropper.open()
-      await navigator.clipboard.writeText(result.sRGBHex)
-      onNotify("success")
-    } catch (e) { /* Cancelled */ }
+      try {
+        await navigator.clipboard.writeText(result.sRGBHex)
+        onNotify("success", `Copied ${result.sRGBHex}.`)
+      } catch {
+        onNotify("error", "Couldn’t copy the color to the clipboard.")
+      }
+    } catch { /* Cancelled */ }
   }
 
-  const downloadImage = () => {
-    const link = document.createElement("a")
-    link.href = image.dataUrl
-    link.download = `screenshot-${image.id}.png`
-    link.click()
-    onNotify("success")
+  const downloadOriginal = () => {
+    const filename = originalImageName(image.name, image.dataUrl, `screenshot-${image.id}`)
+    downloadImage(image.dataUrl, filename)
+    onNotify("success", "Download started.")
   }
 
   return (
@@ -71,10 +83,10 @@ export const Toolbar = ({ image, historyCount, onToggleHistory, onToggleFullscre
         <Button onClick={onToggleFullscreen} variant="ghost" size="sm" className="h-8">
           <Maximize2 className="w-4 h-4" />
         </Button>
-        <Button onClick={copyToClipboard} variant="ghost" size="sm" className="h-8">
+        <Button onClick={copyToClipboard} aria-label="Copy image" title="Copy image" variant="ghost" size="sm" className="h-8">
           <Copy className="w-4 h-4" />
         </Button>
-        <Button onClick={downloadImage} variant="ghost" size="sm" className="h-8">
+        <Button onClick={downloadOriginal} aria-label="Download image" title="Download image" variant="ghost" size="sm" className="h-8">
           <Download className="w-4 h-4" />
         </Button>
         <Button onClick={onClear} variant="ghost" size="sm" className="h-8 text-red-600 hover:text-red-700">

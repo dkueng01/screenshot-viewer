@@ -1,154 +1,88 @@
 "use client"
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { ArrowLeft, Download, Image as ImageIcon, Wand2 } from "lucide-react"
 import Image from "next/image"
-import { toPng } from "html-to-image"
+import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
-import { HistoryItem } from "@/hooks/useScreenshotLogic"
+import { useScreenshotLogic, type HistoryItem } from "@/hooks/useScreenshotLogic"
+import { beautifiedSize, gradientCss, GRADIENTS, PADDING_OPTIONS, RADIUS_OPTIONS, renderBeautifiedPng, SHADOW_OPTIONS } from "@/lib/beautify"
+import { downloadImage } from "@/lib/image"
 
-const GRADIENTS = [
-  "bg-gradient-to-br from-purple-500 to-pink-500",
-  "bg-gradient-to-tr from-cyan-400 to-blue-500",
-  "bg-gradient-to-r from-teal-400 to-emerald-400",
-  "bg-gradient-to-bl from-orange-400 to-rose-400",
-  "bg-gradient-to-tl from-slate-800 to-slate-900",
-  "bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500",
-  "bg-gradient-to-r from-green-300 to-purple-400",
-  "bg-gradient-to-r from-rose-400 to-orange-300",
-]
-
-const PADDING_OPTIONS = [
-  { label: "Small", value: "p-6 md:p-8", exportPadding: 24 },
-  { label: "Medium", value: "p-10 md:p-12", exportPadding: 40 },
-  { label: "Large", value: "p-14 md:p-16", exportPadding: 56 },
-  { label: "Extra Large", value: "p-20 md:p-24", exportPadding: 80 },
-]
-
-const RADIUS_OPTIONS = [
-  { label: "None", value: "rounded-none", exportRadius: 0 },
-  { label: "Small", value: "rounded-lg", exportRadius: 12 },
-  { label: "Medium", value: "rounded-xl", exportRadius: 16 },
-  { label: "Large", value: "rounded-2xl", exportRadius: 24 },
-]
-
-const SHADOW_OPTIONS = [
-  {
-    label: "None",
-    value: "shadow-none",
-    exportShadow: "none",
-  },
-  {
-    label: "Subtle",
-    value: "shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)]",
-    exportShadow: "0 10px 40px -10px rgba(0, 0, 0, 0.15)",
-  },
-  {
-    label: "Medium",
-    value: "shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)]",
-    exportShadow: "0 20px 60px -15px rgba(0, 0, 0, 0.3)",
-  },
-  {
-    label: "Intense",
-    value: "shadow-[0_30px_90px_-20px_rgba(0,0,0,0.5)]",
-    exportShadow: "0 30px 90px -20px rgba(0, 0, 0, 0.5)",
-  },
-]
+function LoadingImage() {
+  return (
+    <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+      <p className="text-slate-500">Loading image…</p>
+    </div>
+  )
+}
 
 function BeautifierContent() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const id = searchParams.get("id")
+  const id = useSearchParams().get("id")
+  const { image, history, isHistoryLoading } = useScreenshotLogic()
+  const imageItem = image?.id === id ? image : history.find((item) => item.id === id)
 
-  const [imageItem, setImageItem] = useState<HistoryItem | null>(null)
+  if (imageItem) return <BeautifyEditor key={imageItem.id} imageItem={imageItem} />
+  if (id && isHistoryLoading) return <LoadingImage />
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 p-4 text-center">
+      <h1 className="text-2xl font-bold text-slate-800">Image unavailable</h1>
+      <p className="text-slate-500">Open a screenshot in the viewer to use Beautify.</p>
+      <Button asChild variant="outline">
+        <Link href="/">
+          <ArrowLeft className="h-4 w-4" />
+          Back to Viewer
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
+function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
   const [gradient, setGradient] = useState(GRADIENTS[0])
   const [padding, setPadding] = useState(PADDING_OPTIONS[1])
   const [radius, setRadius] = useState(RADIUS_OPTIONS[2])
   const [shadow, setShadow] = useState(SHADOW_OPTIONS[2])
   const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState(false)
 
-  const exportRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!id) return
-
-    const saved = localStorage.getItem("screenshot-history")
-    if (!saved) return
-
-    try {
-      const parsed: HistoryItem[] = JSON.parse(saved)
-      const found = parsed.find((item) => item.id === id)
-      if (found) {
-        setImageItem(found)
-      }
-    } catch (error) {
-      console.error("Failed to load image from history", error)
-    }
-  }, [id])
-
-  const imageOrientation = useMemo(() => {
-    if (!imageItem) return "portrait"
-    return imageItem.width >= imageItem.height ? "landscape" : "portrait"
-  }, [imageItem])
-
-  const previewFrameClasses = useMemo(() => {
-    if (imageOrientation === "landscape") {
-      return "w-full max-w-[960px]"
-    }
-
-    return "w-full max-w-[720px] md:max-w-[820px]"
-  }, [imageOrientation])
-
-  const imageSizingClasses = useMemo(() => {
-    if (imageOrientation === "landscape") {
-      return "max-w-full max-h-[72vh]"
-    }
-
-    return "w-auto max-w-full max-h-[78vh] md:max-h-[82vh]"
-  }, [imageOrientation])
+  const previewRef = useRef<HTMLImageElement>(null)
+  const output = beautifiedSize(imageItem, padding.value)
+  const previewUnits = 100 / output.width
 
   const handleExport = async () => {
-    if (!exportRef.current || !imageItem) return
+    const image = previewRef.current
+    if (!image) return
 
     setIsExporting(true)
+    setExportError(false)
 
     try {
-      const dataUrl = await toPng(exportRef.current, {
-        cacheBust: true,
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
+      await image.decode()
+      const blob = await renderBeautifiedPng(image, {
+        gradient,
+        padding: padding.value,
+        radius: radius.value,
+        shadow,
       })
+      const baseName = imageItem.name.replace(/\.[^/.]+$/, "") || "screenshot"
+      const url = URL.createObjectURL(blob)
 
-      const link = document.createElement("a")
-      const fileName = imageItem.name || "screenshot"
-      const baseName = fileName.replace(/\.[^/.]+$/, "")
-
-      link.download = `beautified-${baseName}.png`
-      link.href = dataUrl
-      link.click()
+      try {
+        downloadImage(url, `beautified-${baseName}.png`)
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
     } catch (error) {
       console.error("Failed to export image", error)
-      alert("Failed to export image. Please try again.")
+      setExportError(true)
     } finally {
       setIsExporting(false)
     }
-  }
-
-  if (!imageItem) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4">
-        <div className="flex min-h-screen flex-col items-center justify-center">
-          <div className="mb-4 h-8 w-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-          <p className="mb-4 text-slate-500">Loading image...</p>
-          <Button onClick={() => router.push("/")} variant="outline">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
-          </Button>
-        </div>
-      </div>
-    )
   }
 
   return (
@@ -156,12 +90,14 @@ function BeautifierContent() {
       <div className="mx-auto max-w-6xl pt-4 md:pt-10">
         <div className="relative mb-8 hidden text-center md:block">
           <Button
-            onClick={() => router.push("/")}
+            asChild
             variant="ghost"
             className="absolute left-0 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
           >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
+            <Link href="/">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Home
+            </Link>
           </Button>
 
           <h1 className="text-3xl font-bold text-slate-800 flex items-center justify-center gap-3">
@@ -176,12 +112,14 @@ function BeautifierContent() {
 
         <div className="relative mb-6 flex items-center justify-center gap-3 md:hidden">
           <Button
-            onClick={() => router.push("/")}
+            asChild
             variant="ghost"
             size="icon"
             className="absolute left-0 top-1/2 -translate-y-1/2 border border-slate-200 text-slate-500"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <Link href="/" aria-label="Back to Home">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </Button>
 
           <h1 className="flex items-center justify-center gap-2 text-xl font-bold text-slate-800">
@@ -198,27 +136,35 @@ function BeautifierContent() {
                 Preview Window
               </span>
 
-              <span className="mr-2 hidden text-xs font-mono text-slate-400 sm:block">
-                {imageItem.width} x {imageItem.height}px
+              <span className="mr-2 text-xs font-mono text-slate-500">
+                Output {output.width} × {output.height} px
               </span>
             </div>
 
             <div className="relative flex min-h-[500px] flex-1 items-start justify-center overflow-auto bg-[url('/grid-pattern.svg')] bg-slate-50 p-4 md:min-h-0 md:p-8">
-              <div className={`${previewFrameClasses} flex justify-center`}>
+              <div
+                className="w-full"
+                style={{
+                  maxWidth: `min(${output.width}px, ${72 * output.width / output.height}vh)`,
+                  containerType: "inline-size",
+                }}
+              >
                 <div
-                  ref={exportRef}
-                  className={`inline-flex items-center justify-center transition-all duration-300 ease-in-out ${gradient} ${padding.value}`}
                   style={{
-                    minWidth: imageOrientation === "portrait" ? "min(100%, 560px)" : "auto",
+                    backgroundImage: gradientCss(gradient),
+                    padding: `${padding.value * previewUnits}%`,
                   }}
                 >
                   <img
+                    ref={previewRef}
                     src={imageItem.dataUrl}
                     alt="Screenshot"
-                    className={`object-contain transition-all duration-300 ${imageSizingClasses} ${radius.value} ${shadow.value}`}
+                    width={imageItem.width}
+                    height={imageItem.height}
+                    className="block h-auto w-full"
                     style={{
-                      borderRadius: radius.exportRadius,
-                      boxShadow: shadow.exportShadow,
+                      borderRadius: `${radius.value * previewUnits}cqw`,
+                      boxShadow: `0 ${shadow.offset * previewUnits}cqw ${shadow.blur * previewUnits}cqw ${shadow.color}`,
                     }}
                   />
                 </div>
@@ -243,10 +189,11 @@ function BeautifierContent() {
                 <div className="grid grid-cols-4 gap-2">
                   {GRADIENTS.map((grad, index) => (
                     <button
-                      key={grad}
+                      key={index}
                       onClick={() => setGradient(grad)}
-                      className={`h-10 rounded-md transition-all ${grad
-                        } ${gradient === grad
+                      style={{ backgroundImage: gradientCss(grad) }}
+                      aria-pressed={gradient === grad}
+                      className={`h-10 rounded-md transition-all ${gradient === grad
                           ? "ring-2 ring-blue-500 ring-offset-2"
                           : "border border-black/5 hover:scale-105"
                         }`}
@@ -264,9 +211,10 @@ function BeautifierContent() {
                 <div className="flex flex-col gap-2">
                   {PADDING_OPTIONS.map((option) => (
                     <Button
-                      key={option.value}
+                      key={option.label}
                       variant="outline"
                       onClick={() => setPadding(option)}
+                      aria-pressed={padding === option}
                       className={`justify-start font-normal transition-colors ${padding.value === option.value
                         ? "border-blue-200 bg-blue-50/50 text-blue-700"
                         : "text-slate-600"
@@ -286,9 +234,10 @@ function BeautifierContent() {
                 <div className="flex flex-col gap-2">
                   {RADIUS_OPTIONS.map((option) => (
                     <Button
-                      key={option.value}
+                      key={option.label}
                       variant="outline"
                       onClick={() => setRadius(option)}
+                      aria-pressed={radius === option}
                       className={`justify-start font-normal transition-colors ${radius.value === option.value
                         ? "border-blue-200 bg-blue-50/50 text-blue-700"
                         : "text-slate-600"
@@ -308,10 +257,11 @@ function BeautifierContent() {
                 <div className="flex flex-col gap-2">
                   {SHADOW_OPTIONS.map((option) => (
                     <Button
-                      key={option.value}
+                      key={option.label}
                       variant="outline"
                       onClick={() => setShadow(option)}
-                      className={`justify-start font-normal transition-colors ${shadow.value === option.value
+                      aria-pressed={shadow === option}
+                      className={`justify-start font-normal transition-colors ${shadow === option
                         ? "border-blue-200 bg-blue-50/50 text-blue-700"
                         : "text-slate-600"
                         }`}
@@ -324,6 +274,9 @@ function BeautifierContent() {
             </div>
 
             <div className="z-10 w-full flex-shrink-0 border-t border-slate-100 bg-white p-4 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.02)]">
+              {exportError && (
+                <p role="alert" className="mb-3 text-sm text-red-700">Couldn’t export this image. Try again or open a smaller screenshot.</p>
+              )}
               <Button
                 onClick={handleExport}
                 disabled={isExporting}
@@ -334,7 +287,7 @@ function BeautifierContent() {
                 ) : (
                   <Download className="h-5 w-5" />
                 )}
-                Download Image
+                {isExporting ? "Exporting…" : "Download Image"}
               </Button>
             </div>
           </div>
@@ -342,7 +295,7 @@ function BeautifierContent() {
 
         <div className="mt-8 hidden pb-8 text-center md:block">
           <p className="text-xs text-slate-500">
-            Made for quick screenshot viewing • No data is stored or uploaded
+            Screenshots stay in your browser. History saves up to five recent images on this device.
           </p>
         </div>
       </div>
@@ -352,13 +305,7 @@ function BeautifierContent() {
 
 export default function BeautifyPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingImage />}>
       <BeautifierContent />
     </Suspense>
   )

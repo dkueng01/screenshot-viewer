@@ -4,18 +4,18 @@ import React, { useRef, useEffect } from "react"
 import { Upload, AlertCircle, Check, History as HistoryIcon, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-import { useScreenshotLogic, NotificationType, HistoryItem } from "@/hooks/useScreenshotLogic"
+import { useScreenshotLogic, type Notification, type HistoryItem } from "@/hooks/useScreenshotLogic"
 import { Toolbar } from "@/components/Toolbar"
 import { FullscreenViewer } from "@/components/FullscreenViewer"
 import Image from "next/image"
 
-const NotificationBadge = ({ type }: { type: NotificationType }) => {
-  if (!type) return null
-  const isSuccess = type === "success"
+const NotificationBadge = ({ notification }: { notification: Notification | null }) => {
+  if (!notification) return null
+  const isSuccess = notification.type === "success"
   return (
-    <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-2 rounded-lg shadow-lg animate-in fade-in slide-in-from-top-2 ${isSuccess ? "bg-green-500 text-white" : "bg-red-500 text-white"}`}>
-      {isSuccess ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-      <span className="text-sm font-medium">{isSuccess ? "Success!" : "Invalid file type"}</span>
+    <div role={isSuccess ? "status" : "alert"} className={`fixed top-4 right-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-2 px-4 py-2 rounded-lg shadow-lg animate-in fade-in slide-in-from-top-2 ${isSuccess ? "bg-green-500 text-white" : "bg-red-500 text-white"}`}>
+      {isSuccess ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+      <span className="text-sm font-medium">{notification.message}</span>
     </div>
   )
 }
@@ -86,9 +86,9 @@ const UploadZone = ({
 
 export default function ScreenshotViewer() {
   const {
-    image, setImage, history, setHistory,
-    notification, showNotificationMsg,
-    isLoading, processImageFile, clearImage, loadFromHistory,
+    image, history,
+    notification, notify,
+    isLoading, processImageFile, clearImage, loadFromHistory, clearHistory,
     isFullscreen, setIsFullscreen, zoom, setZoom, rotation, setRotation,
     showHistory, setShowHistory
   } = useScreenshotLogic()
@@ -101,16 +101,16 @@ export default function ScreenshotViewer() {
   const handleDrop = React.useCallback((e: React.DragEvent) => {
     e.preventDefault(); setIsDragging(false)
     const file = Array.from(e.dataTransfer.files).find(f => f.type.startsWith("image/"))
-    if (file) processImageFile(file)
-    else if (e.dataTransfer.files.length > 0) showNotificationMsg("error")
-  }, [processImageFile, showNotificationMsg])
+    if (file) void processImageFile(file)
+    else if (e.dataTransfer.files.length > 0) notify("error", "Choose an image file.")
+  }, [processImageFile, notify])
 
   // Global Paste Handler
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const item = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith("image/"))
       const file = item?.getAsFile()
-      if (file) processImageFile(file)
+      if (file) void processImageFile(file)
     }
     document.addEventListener("paste", handlePaste)
     return () => document.removeEventListener("paste", handlePaste)
@@ -123,7 +123,7 @@ export default function ScreenshotViewer() {
       onDragLeave={(e) => { e.preventDefault(); if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDragging(false) }}
       onDrop={handleDrop}
     >
-      <NotificationBadge type={notification} />
+      <NotificationBadge notification={notification} />
 
       {/* Fullscreen Modal */}
       {isFullscreen && image && (
@@ -139,7 +139,7 @@ export default function ScreenshotViewer() {
           history={history}
           onClose={() => setShowHistory(false)}
           onSelect={loadFromHistory}
-          onClear={() => { setHistory([]); localStorage.removeItem("screenshot-history") }}
+          onClear={clearHistory}
         />
       )}
 
@@ -154,7 +154,10 @@ export default function ScreenshotViewer() {
 
         {!image ? (
           <div className="max-w-2xl mx-auto">
-            <UploadZone isLoading={isLoading} onFileSelect={(e) => e.target.files?.[0] && processImageFile(e.target.files[0])} fileInputRef={fileInputRef} />
+            <UploadZone isLoading={isLoading} onFileSelect={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void processImageFile(file)
+            }} fileInputRef={fileInputRef} />
             {history.length > 0 && (
               <div className="mt-8 text-center">
                 <Button variant="ghost" className="text-slate-500" onClick={() => setShowHistory(true)}>
@@ -171,7 +174,7 @@ export default function ScreenshotViewer() {
               onToggleHistory={() => setShowHistory(true)}
               onToggleFullscreen={() => { setIsFullscreen(true); setZoom(1); setRotation(0); }}
               onClear={clearImage}
-              onNotify={showNotificationMsg}
+              onNotify={notify}
             />
 
             <div className="relative bg-[url('/grid-pattern.svg')] bg-slate-50 min-h-[400px] flex items-center justify-center p-8 cursor-zoom-in" onClick={() => setIsFullscreen(true)}>
@@ -188,7 +191,7 @@ export default function ScreenshotViewer() {
           </div>
         )}
         <div className="text-center mt-8">
-          <p className="text-slate-500 text-xs">Made for quick screenshot viewing • No data is stored or uploaded</p>
+          <p className="text-slate-500 text-xs">Screenshots stay in your browser. History saves up to five recent images on this device.</p>
         </div>
       </div>
     </div>
