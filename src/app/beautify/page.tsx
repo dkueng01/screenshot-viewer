@@ -2,14 +2,14 @@
 
 import { Suspense, useId, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { ArrowLeft, Download, Image as ImageIcon, Wand2 } from "lucide-react"
+import { ArrowLeft, Copy, Download, Image as ImageIcon, LoaderCircle, Wand2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
-import { useScreenshotLogic, type HistoryItem } from "@/hooks/useScreenshotLogic"
+import { useScreenshotLogic, type HistoryItem, type Notification } from "@/hooks/useScreenshotLogic"
 import { beautifiedSize, gradientCss, GRADIENTS, PADDING_OPTIONS, RADIUS_OPTIONS, renderBeautifiedPng, SHADOW_OPTIONS } from "@/lib/beautify"
-import { downloadImage } from "@/lib/image"
+import { copyPng, downloadImage } from "@/lib/image"
 
 function LoadingImage() {
   return (
@@ -90,28 +90,40 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
   const [padding, setPadding] = useState(PADDING_OPTIONS[1])
   const [radius, setRadius] = useState(RADIUS_OPTIONS[2])
   const [shadow, setShadow] = useState(SHADOW_OPTIONS[2])
-  const [isExporting, setIsExporting] = useState(false)
-  const [exportError, setExportError] = useState(false)
+  const [exportAction, setExportAction] = useState<"copy" | "download" | null>(null)
+  const [exportFeedback, setExportFeedback] = useState<Notification | null>(null)
 
   const previewRef = useRef<HTMLImageElement>(null)
   const output = beautifiedSize(imageItem, padding.value)
   const previewUnits = 100 / output.width
 
-  const handleExport = async () => {
+  const createPng = async () => {
     const image = previewRef.current
-    if (!image) return
+    if (!image) throw new Error("Screenshot preview is unavailable")
 
-    setIsExporting(true)
-    setExportError(false)
+    await image.decode()
+    return renderBeautifiedPng(image, {
+      gradient,
+      padding: padding.value,
+      radius: radius.value,
+      shadow,
+    })
+  }
+
+  const handleExport = async (action: "copy" | "download") => {
+    setExportAction(action)
+    setExportFeedback(null)
 
     try {
-      await image.decode()
-      const blob = await renderBeautifiedPng(image, {
-        gradient,
-        padding: padding.value,
-        radius: radius.value,
-        shadow,
-      })
+      if (action === "copy") {
+        const copied = await copyPng(createPng)
+        setExportFeedback(copied
+          ? { type: "success", message: "Image copied to clipboard." }
+          : { type: "error", message: "Image copying is unavailable here. Use Download instead." })
+        return
+      }
+
+      const blob = await createPng()
       const baseName = imageItem.name.replace(/\.[^/.]+$/, "") || "screenshot"
       const url = URL.createObjectURL(blob)
 
@@ -122,9 +134,14 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
       }
     } catch (error) {
       console.error("Failed to export image", error)
-      setExportError(true)
+      setExportFeedback({
+        type: "error",
+        message: action === "copy"
+          ? "Couldn’t copy the image to the clipboard. Use Download instead."
+          : "Couldn’t export this image. Try again or open a smaller screenshot.",
+      })
     } finally {
-      setIsExporting(false)
+      setExportAction(null)
     }
   }
 
@@ -259,21 +276,35 @@ function BeautifyEditor({ imageItem }: { imageItem: HistoryItem }) {
             </div>
 
             <div className="z-10 w-full flex-shrink-0 border-t border-slate-100 bg-white p-4 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.02)]">
-              {exportError && (
-                <p role="alert" className="mb-3 text-sm text-red-700">Couldn’t export this image. Try again or open a smaller screenshot.</p>
+              {exportFeedback && (
+                <p
+                  role={exportFeedback.type === "error" ? "alert" : "status"}
+                  className={`mb-3 text-sm ${exportFeedback.type === "error" ? "text-red-700" : "text-emerald-700"}`}
+                >
+                  {exportFeedback.message}
+                </p>
               )}
-              <Button
-                onClick={handleExport}
-                disabled={isExporting}
-                className="h-11 w-full gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-base text-white shadow-md transition-all hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg"
-              >
-                {isExporting ? (
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <Download className="h-5 w-5" />
-                )}
-                {isExporting ? "Exporting…" : "Download Image"}
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleExport("copy")}
+                  disabled={exportAction !== null}
+                  className="h-11 gap-1.5"
+                >
+                  {exportAction === "copy" ? <LoaderCircle className="animate-spin" /> : <Copy />}
+                  {exportAction === "copy" ? "Copying…" : "Copy image"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleExport("download")}
+                  disabled={exportAction !== null}
+                  className="h-11 gap-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg"
+                >
+                  {exportAction === "download" ? <LoaderCircle className="animate-spin" /> : <Download />}
+                  {exportAction === "download" ? "Exporting…" : "Download"}
+                </Button>
+              </div>
             </div>
           </div>
         </div>

@@ -34,6 +34,17 @@ export async function imageToPng(src: string) {
   return encodePng(canvas)
 }
 
+export async function copyPng(createPng: () => Promise<Blob>) {
+  const clipboard = navigator.clipboard
+  if (!clipboard?.write || typeof ClipboardItem === "undefined") return false
+
+  const png = createPng()
+  // Start the clipboard write during the click, while the PNG is being prepared.
+  const write = async () => clipboard.write([new ClipboardItem({ "image/png": png })])
+  await Promise.all([png, write()])
+  return true
+}
+
 const IMAGE_EXTENSIONS = new Map([
   ["jpeg", ["jpg", "jpeg", "jpe", "jfif"]],
   ["svg+xml", ["svg"]],

@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import type { HistoryItem, Notify } from "@/hooks/useScreenshotLogic"
-import { downloadImage, imageToPng, originalImageName } from "@/lib/image"
+import { copyPng, downloadImage, imageToPng, originalImageName } from "@/lib/image"
 import Link from "next/link"
 import { Copy, Download, Trash2, Maximize2, History, Pipette, Wand2 } from "lucide-react"
 
@@ -16,18 +16,10 @@ interface ToolbarProps {
 export const Toolbar = ({ image, historyCount, onToggleHistory, onToggleFullscreen, onClear, onNotify }: ToolbarProps) => {
 
   const copyToClipboard = async () => {
-    const clipboard = navigator.clipboard
-    if (!clipboard?.write || typeof ClipboardItem === "undefined") {
-      onNotify("error", "Image copying is unavailable here. Use Download instead.")
-      return
-    }
-
     try {
-      const png = imageToPng(image.dataUrl)
-      // Start the clipboard write during the click, while the PNG is being prepared.
-      const write = async () => clipboard.write([new ClipboardItem({ "image/png": png })])
-      await Promise.all([png, write()])
-      onNotify("success", "Image copied to clipboard.")
+      const copied = await copyPng(() => imageToPng(image.dataUrl))
+      if (copied) onNotify("success", "Image copied to clipboard.")
+      else onNotify("error", "Image copying is unavailable here. Use Download instead.")
     } catch {
       onNotify("error", "Couldn’t copy the image to the clipboard. Use Download instead.")
     }
