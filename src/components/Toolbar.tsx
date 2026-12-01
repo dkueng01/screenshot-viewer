@@ -80,7 +80,7 @@ export const Toolbar = ({ image, historyCount, onToggleHistory, onToggleFullscre
           <History className="w-4 h-4" />
           <span className="hidden sm:inline">History {historyCount > 0 && `(${historyCount})`}</span>
         </Button>
-        <Button onClick={onToggleFullscreen} variant="ghost" size="sm" className="h-8">
+        <Button onClick={onToggleFullscreen} aria-label="Open fullscreen" title="Open fullscreen" variant="ghost" size="sm" className="h-8">
           <Maximize2 className="w-4 h-4" />
         </Button>
         <Button onClick={copyToClipboard} aria-label="Copy image" title="Copy image" variant="ghost" size="sm" className="h-8">
